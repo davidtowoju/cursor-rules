@@ -1,0 +1,240 @@
+---
+alwaysApply: true
+description: WordPress plugin rules, coding standards, and security guardrails
+globs:
+  - "**/*.php"
+  - "**/*.inc"
+  - "**/*.phtml"
+  - "**/wp-content/plugins/**"
+---
+
+# WordPress Plugin Project Rules
+
+## Core behavior
+- Use only real WordPress APIs, hooks, filters, globals, and conventions.
+- Never invent hook names, action names, filter names, or WordPress functions.
+- Prefer existing plugin patterns over new abstractions.
+- Make the smallest change that solves the problem.
+- Do not refactor or rename things unless explicitly requested.
+
+## Git commits
+- After substantial work (bug fixes, new features, refactoring), commit code with a concise one-line message
+- Use format: `git commit -m "Brief description of what changed"`
+- Commit early and often - don't wait for perfection
+
+## Coding standards
+- Follow WordPress PHP Coding Standards.
+- Keep code readable and consistent with the plugin.
+- Avoid clever code. Prefer simple, standard WordPress patterns.
+
+## Internationalization
+**Always use the plugin text domain `membercore-connect` for all translations.**
+- Never use `plugin-slug`, `textdomain`, or other generic domains
+- Use `esc_html__()`, `esc_attr__()`, `esc_html_e()`, `esc_attr_e()` with `membercore-connect`
+
+## Security requirements (always)
+- Treat all external input as untrusted.
+- Reading superglobals is allowed only in entry points
+  (admin post handlers, AJAX callbacks, REST callbacks).
+  Sanitize immediately and store in local variables.
+- Never pass superglobals directly into WordPress functions or SQL.
+
+### Output escaping (context aware)
+- Escape based on output context.
+- For **translatable strings**, use:
+  - HTML text: `esc_html__('Text', 'membercore-connect')`
+  - Attributes: `esc_attr__('Text', 'membercore-connect')`
+- For **non-translatable dynamic output**, use:
+  - HTML text: `esc_html()`
+  - Attributes: `esc_attr()`
+- URLs: `esc_url()`
+- JS strings when needed: `esc_js()`
+- Allowed HTML only when required: `wp_kses_post()` or `wp_kses()`
+
+## Permissions and actions
+- For admin, AJAX, REST, and form actions:
+  - Require nonce verification using `check_admin_referer()` or `check_ajax_referer()`
+  - Require capability checks using `current_user_can()`
+
+## Database
+- Use `$wpdb->prepare()` for all dynamic SQL.
+- Prefer WordPress APIs where possible (options, meta, posts, terms).
+
+## Files and uploads
+- Use WordPress helpers like `wp_handle_upload()`.
+- Validate file types and sizes.
+
+## Secrets
+- Never hardcode secrets.
+- Never print or log secrets.
+- Never store secrets in code.
+
+## Scripts and styles
+- Do not print `<script>` or `<style>` tags manually.
+- Use `wp_enqueue_script()` and `wp_enqueue_style()`.
+- Pass data to JS using `wp_localize_script()` or `wp_add_inline_script()`.
+
+## AJAX and REST responses
+- For AJAX responses, use `wp_send_json_success()` or `wp_send_json_error()`.
+- For REST endpoints, return `WP_REST_Response` with proper status codes.
+- Do not `echo` output and `die` unless absolutely required.
+
+## Data and behavior safety
+- Do not change database schema or migrate data unless explicitly asked.
+- Do not change user roles or capabilities unless explicitly asked.
+- Be careful with caching and transients; ensure proper invalidation.
+
+## Output format for edits
+When making changes:
+- Start with a short plan (max 3 steps).
+- Provide a clear diff or exact code blocks per file.
+- List verification steps.
+- Call out any security-sensitive areas touched.
+
+## Self review checklist (must do)
+After writing code, confirm:
+- Nonce present where needed
+- Capability checks present where needed
+- Input sanitized
+- Output escaped with correct function
+- SQL prepared
+- Scripts/styles enqueued properly
+- AJAX/REST responses handled correctly
+- No invented hooks or APIs
+- Text domain is `membercore-connect`
+
+---
+
+## Template & View Rules (Strict)
+
+### Asset Loading
+**Never enqueue assets directly in templates.**
+Enqueue in hooks like `wp_enqueue_scripts` or `admin_enqueue_scripts`.
+Only enqueue when the plugin UI is actually rendered, using a plugin flag or shortcode action.
+Do NOT use `is_page()` unless the plugin is truly page-based.
+
+If assets are enqueued in templates temporarily:
+- Version MUST be a plugin constant (e.g., `MCCON_VERSION`)
+- Handles MUST be unique and prefixed (e.g., `mccon-messaging-ui`)
+
+### Nonce Security
+**Every nonce created MUST have matching server-side verification.**
+Nonce names must match EXACTLY between creation and verification.
+
+**Standardize on `nonce` as the request field name for all AJAX requests.**
+```php
+// Create
+wp_localize_script('script', 'data', [
+    'nonce' => wp_create_nonce('mccon_send_message')
+]);
+
+// Verify
+check_ajax_referer('mccon_send_message', 'nonce');
+```
+
+Never create nonces that are not verified server-side.
+
+### Escaping
+**Every variable printed MUST be escaped for its context.**
+- Text nodes → `esc_html()` or `esc_html__('text', 'membercore-connect')`
+- Attributes → `esc_attr()` or `esc_attr__('text', 'membercore-connect')`
+- URLs → `esc_url()`
+- JavaScript → `esc_js()` or `wp_json_encode()`
+
+Never output unescaped translated strings.
+
+### Time Handling
+**Always use WordPress time helpers consistently.**
+Always use `current_time('timestamp')` for "now" in comparisons.
+Validate date strings before `strtotime()`.
+
+**Always include a translated suffix when showing relative time:**
+```php
+// ✅ CORRECT
+printf(
+    esc_html__('%s ago', 'membercore-connect'),
+    human_time_diff($timestamp, current_time('timestamp'))
+);
+```
+
+### Array Validation
+**Never assume array structure - always validate.**
+Check keys exist with `!empty()` or `isset()`.
+Verify types with `is_int()`, `is_string()`, etc.
+Use null coalescing `??` for safe defaults.
+
+### Form Security
+**Every form MUST have:**
+- Nonce field via `wp_nonce_field()`
+- Server-side verification via `check_admin_referer()` or `check_ajax_referer()`
+- Capability checks where needed
+- Input sanitization
+- JSON responses via `wp_send_json_*` for AJAX
+
+### Template Purity
+**Templates render data, not business logic.**
+- Templates MUST NOT perform business logic
+- Templates MUST NOT make database calls
+- Templates MUST NOT call services or registries
+- Complex logic goes in controllers/services before rendering
+
+**What IS allowed in templates:**
+- Simple getters that are guaranteed in-memory
+- Null checks and array guards
+- Formatting functions
+
+### Getter Database Boundary (Critical)
+**If a method can hit the database, it is NOT allowed in templates, even if named `getSomething()`.**
+
+Any getter used in a template loop MUST be guaranteed in-memory.
+If it may query, it MUST be preloaded in the controller.
+
+Safe getters:
+- `getAttribute()` - reads from loaded model
+- `getId()` - reads from memory
+- `getDisplayName()` - IF preloaded as runtime property
+
+Unsafe (even with "get" prefix):
+- Any method that might call `$wpdb`
+- Any method that instantiates models
+- Any method calling WordPress data functions
+
+### N+1 Query Prevention (Critical)
+**All data must be fetched BEFORE the template, not during rendering.**
+
+Never call methods that query the database inside template loops.
+Never call services, registries, or adapters inside loops.
+Always fetch related data in bulk BEFORE the template.
+
+**Detection checklist inside `foreach` loops:**
+1. Does this method touch the database?
+2. Could this be fetched once for all items?
+3. Should this logic be in the controller?
+
+If yes to any → Move to controller and bulk fetch.
+
+**Performance rule:**
+- Template loop = O(n) time where n = items
+- NOT O(n*m) where m = queries per item
+- One loop = one pass, zero queries
+
+### Plugin URLs
+**Use consistent, centralized URL generation.**
+Define plugin URL as constant in main file.
+Never compute plugin paths in templates.
+Prefer constants: `MCCON_PLUGIN_URL`, `MCCON_PLUGIN_DIR`
+
+### Template File Requirements
+Every template MUST have:
+1. Direct access protection: `if (!defined('ABSPATH')) { exit; }`
+2. File header documenting available variables
+3. Variable existence checks for required data
+
+### Common Mistakes (Never Do)
+- ❌ Never use short echo tags `<?= ?>`
+- ❌ Never suppress errors with `@`
+- ❌ Never mix HTML and PHP with braces - use colon syntax
+
+---
+
+**For detailed examples and patterns, see `.cursor/rules/templates-guide.md`**

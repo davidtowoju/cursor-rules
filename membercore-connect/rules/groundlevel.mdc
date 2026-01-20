@@ -1,0 +1,430 @@
+---
+alwaysApply: true
+---
+
+# Ground Level Framework Rules
+
+## Core Philosophy
+
+Ground Level is an enterprise-grade framework for WordPress that favors **explicit over implicit**:
+- No magic methods (`__get`, `__set`, `__isset`)
+- Clear, explicit method calls
+- Full type safety
+- Testable architecture
+- Laravel-inspired patterns adapted for WordPress
+
+## Database Models (PersistedModel)
+
+### Accessing Attributes - CRITICAL PATTERN
+
+**Ground Level does NOT use magic properties. You MUST use explicit methods.**
+
+```php
+// ✅ CORRECT - Use explicit methods for database columns
+$id = $room->getId();                              // Primary key (provided by base class)
+$sourceType = $room->getAttribute('source_type');  // Database column
+$sourceId = $room->getAttribute('source_id');      // Database column
+$uuid = $room->getAttribute('uuid');               // Database column
+$created = $room->getAttribute('created');         // Database column
+
+// ✅ CORRECT - Use setAttribute() to modify
+$room->setAttribute('source_type', 'coachkit_group');
+$room->setAttribute('source_id', 123);
+$room->save();  // Persist changes to database
+
+// ✅ CORRECT - Method chaining
+$room->setAttribute('display_name', 'New Name')
+     ->setAttribute('source_id', 456)
+     ->save();
+
+// ❌ WRONG - Direct property access will NOT work
+$id = $room->id;                    // Won't work - no magic properties
+$sourceType = $room->source_type;   // Won't work - no magic properties
+$room->display_name = 'Test';       // Won't work - no magic setters
+```
+
+**Why This Design?**
+- Explicit over implicit - clear what's happening
+- Type safety - methods can enforce types
+- IDE support - better autocomplete and error detection
+- No hidden behavior - easy to debug
+
+### Runtime/Computed Properties Pattern
+
+For properties that are NOT stored in the database (computed, enriched data):
+
+```php
+class Room extends PersistedModel
+{
+    /**
+     * Storage for runtime properties (not in database)
+     */
+    private array $runtimeProperties = [];
+
+    /**
+     * Get display name - checks database first, then runtime
+     */
+    public function getDisplayName(): ?string
+    {
+        // Try database column first (cached display name)
+        $stored = $this->getAttribute('display_name');
+        if (!empty($stored)) {
+            return $stored;
+        }
+        
+        // Fallback to runtime property
+        return $this->runtimeProperties['display_name'] ?? null;
+    }
+
+    /**
+     * Set display name as runtime property
+     */
+    public function setDisplayName(?string $value): self
+    {
+        $this->runtimeProperties['display_name'] = $value;
+        return $this;  // Allow chaining
+    }
+
+    /**
+     * Get latest message (runtime only, not in database)
+     */
+    public function getLatestMessage(): ?array
+    {
+        return $this->runtimeProperties['latest_message'] ?? null;
+    }
+
+    /**
+     * Set latest message (runtime only, not persisted)
+     */
+    public function setLatestMessage(?array $value): self
+    {
+        $this->runtimeProperties['latest_message'] = $value;
+        return $this;
+    }
+}
+```
+
+**Usage:**
+```php
+// Database property
+$room->setAttribute('display_name', 'Group Chat')->save();
+
+// Runtime property (not saved to database)
+$room->setDisplayName('Group Chat');
+$room->setLatestMessage(['message' => 'Hello', 'sender_id' => 1]);
+
+// Accessing
+$displayName = $room->getDisplayName();
+$latestMsg = $room->getLatestMessage();
+```
+
+### Model Static Methods
+
+Ground Level provides powerful static methods on models:
+
+```php
+// ✅ Static constructor with data
+$room = Room::init([
+    'source_type' => 'coachkit_group',
+    'source_id' => 123,
+    'uuid' => wp_generate_uuid4(),
+])->save();
+
+// ✅ Find by primary key
+$room = Room::find($roomId);  // Throws exception if not found
+
+// ✅ Simple where query
+$rooms = Room::where('source_type', '=', 'coachkit_group');
+
+// ✅ Complex query with closure
+$rooms = Room::query(function (Query $query) {
+    $query->where('source_type', '=', 'coachkit_group')
+          ->where('created', '>', '2024-01-01')
+          ->orderBy('created', 'DESC')
+          ->limit(10);
+});
+
+// ✅ Get all records
+$allRooms = Room::all();
+
+// ✅ Count records
+$count = Room::count();
+```
+
+### Model Instance Methods
+
+```php
+// ✅ Check if exists in database
+$exists = $room->exists();
+
+// ✅ Save (creates or updates automatically)
+$room->save();
+
+// ✅ Force save even if no changes
+$room->save($force = true);
+
+// ✅ Delete from database
+$room->delete();
+
+// ✅ Refresh from database
+$room->read();
+
+// ✅ Convert to array
+$data = $room->toArray();
+
+// ✅ Check if attribute changed
+if ($room->hasAttributeChanged('source_type')) {
+    // attribute was modified
+}
+```
+
+## Services
+
+### Service Class Pattern
+
+All services extend `GroundLevel\Container\Service`:
+
+```php
+namespace membercore\connect\Services;
+
+use membercore\connect\GroundLevel\Container\Service;
+
+class MessagingService extends Service
+{
+    // Constructor automatically receives container via parent class
+    // No need to define __construct unless adding custom logic
+    
+    public function sendMessage(int $roomId, int $senderId, string $messageText)
+    {
+        // Access other services via container
+        $registry = $this->getContainer()->get(AdapterRegistry::class);
+        
+        // Service logic here
+    }
+}
+```
+
+### Service Registration
+
+Register services in `Bootstrap::init()`:
+
+```php
+public function init(): void
+{
+    $container = $this->container();
+
+    // Register a service
+    $container->addService(
+        MessagingService::class,
+        static function () use ($container): MessagingService {
+            return new MessagingService($container);
+        }
+    );
+
+    // Register with auto-initialization (third parameter = true)
+    // This instantiates the service immediately
+    $container->addService(
+        AdapterRegistry::class,
+        static function () use ($container): AdapterRegistry {
+            return new AdapterRegistry($container);
+        },
+        true  // Initialize immediately
+    );
+}
+```
+
+## Container Awareness
+
+### HasStaticContainer Trait (Static Methods)
+
+For controllers, jobs, and models that need static access:
+
+```php
+use membercore\connect\GroundLevel\Container\Concerns\HasStaticContainer;
+
+class MessageController
+{
+    use HasStaticContainer;
+
+    public function handleSendMessage(): void
+    {
+        // Access container statically
+        $service = static::getContainer()->get(MessagingService::class);
+        $result = $service->sendMessage($roomId, $userId, $message);
+    }
+}
+
+// Set container once in Bootstrap::init()
+MessageController::setContainer($container);
+```
+
+## Hook Declarations
+
+Ground Level provides a `Hook` model for type-safe hook definitions.
+
+In `Bootstrap::configureHooks()`:
+
+```php
+use membercore\connect\GroundLevel\Support\Models\Hook;
+
+protected function configureHooks(): array
+{
+    return [
+        // Action hook
+        new Hook(
+            Hook::TYPE_ACTION,
+            'init',
+            function (): void {
+                $controller = new Controllers\MessageController();
+                $controller->addHooks();
+            }
+        ),
+        
+        // Action with priority and args
+        new Hook(
+            Hook::TYPE_ACTION,
+            'mccon_sync_room_display_name',
+            function (string $sourceType, int $sourceId, ?string $newDisplayName = null): void {
+                $service = $this->container()->get(Services\MessagingService::class);
+                $service->syncRoomDisplayName($sourceType, $sourceId, $newDisplayName);
+            },
+            10,  // Priority
+            3    // Accepted args
+        ),
+    ];
+}
+```
+
+## Background Jobs (Resque)
+
+### Job Class Pattern
+
+```php
+namespace membercore\connect\Jobs;
+
+use membercore\connect\GroundLevel\Container\Concerns\HasStaticContainer;
+
+class EmailNotificationJob
+{
+    use HasStaticContainer;
+
+    public string $args;
+
+    public function __construct(array $args)
+    {
+        $this->args = $args['args'];
+    }
+
+    public function perform(): void
+    {
+        $data = json_decode($this->args, true);
+        $messageId = $data['message_id'];
+
+        // Access services
+        $service = static::getContainer()->get(MessagingService::class);
+        
+        // Do work
+    }
+}
+
+// Set container in Bootstrap::init()
+EmailNotificationJob::setContainer($container);
+```
+
+### Enqueueing Jobs
+
+```php
+use membercore\connect\GroundLevel\Support\Time;
+
+// Enqueue immediately
+(new EmailNotificationJob([
+    'args' => wp_json_encode(['message_id' => $messageId])
+]))->enqueue();
+
+// Enqueue with delay (debouncing)
+(new EmailNotificationJob([
+    'args' => wp_json_encode(['message_id' => $messageId])
+]))->enqueueIn(30, Time::UNIT_SECONDS);
+```
+
+## Bootstrap Lifecycle
+
+```php
+class Bootstrap extends BaseBootstrap
+{
+    protected function boot(): void {
+        // Before Container - check requirements
+    }
+    
+    public function init(): void {
+        // Register services with container
+    }
+    
+    protected function configureHooks(): array {
+        // Return Hook objects
+    }
+    
+    public function loaded(): void {
+        // After everything initialized
+    }
+}
+```
+
+## Common Mistakes to Avoid
+
+### ❌ Don't Access Model Properties Directly
+```php
+// WRONG
+$room->id
+$room->source_type
+
+// CORRECT
+$room->getId()
+$room->getAttribute('source_type')
+```
+
+### ❌ Don't Forget to Save Changes
+```php
+// WRONG - changes not persisted
+$room->setAttribute('display_name', 'Test');
+
+// CORRECT
+$room->setAttribute('display_name', 'Test')->save();
+```
+
+### ❌ Don't Manually Instantiate Services
+```php
+// WRONG
+$service = new MessagingService($container);
+
+// CORRECT - let container handle it
+$service = $container->get(MessagingService::class);
+```
+
+## Best Practices
+
+1. **Always use explicit methods** - `getAttribute()` not property access
+2. **Type hint everything** - Ground Level is strictly typed
+3. **Use the container** - Don't instantiate services manually
+4. **Leverage static methods** - Models provide `find()`, `where()`, `query()`
+5. **Create runtime property getters** - Don't mix database and computed properties
+6. **Use Hook models** - Type-safe, testable hook definitions
+7. **Enqueue jobs for async work** - Don't block request threads
+
+## When to Extend Ground Level Classes
+
+- **Models** → Extend `GroundLevel\Database\Models\PersistedModel`
+- **Services** → Extend `GroundLevel\Container\Service`
+- **Bootstrap** → Extend `GroundLevel\Package\Bootstrap`
+- **Jobs** → Use `HasStaticContainer` trait
+- **Controllers** → Use `HasStaticContainer` trait
+
+## Summary
+
+Ground Level provides enterprise patterns for WordPress:
+- **Explicit methods** over magic properties
+- **Type safety** throughout
+- **Dependency injection** via container
+- **ORM-like models** with PersistedModel
+- **Background jobs** with Resque
+- **Testable architecture** with clear patterns
