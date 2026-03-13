@@ -105,6 +105,20 @@ Presets define which layers to include and what variables to substitute:
 }
 ```
 
+## Available Presets
+
+| Preset | Layers | Description |
+|--------|--------|-------------|
+| `membercore-connect` | base + ground-level + plugin | Messaging/communication add-on |
+| `memberpress` | base | Membership plugin |
+| `memberpress-coachkit` | base + ground-level | Coaching and group management |
+| `memberpress-courses` | base | LMS add-on |
+| `memberpress-downloads` | base | Digital file protection |
+| `memberpress-corporate` | base | Sub-account management |
+| `easy-affiliate` | base | Affiliate program management |
+
+All presets include the `commands/rail` guardrail by default. Add `"includeReference"` to opt into 10up best practices deep-dives.
+
 ## Adding a New Plugin
 
 1. Create `presets/my-plugin.json` with your plugin's variables and layers
@@ -118,16 +132,50 @@ Presets define which layers to include and what variables to substitute:
 3. Use `{{VARIABLE}}` placeholders for plugin-specific values
 4. Run `node dist/index.js validate` to verify
 
+## npm Script Aliases
+
+Add these to your plugin's `package.json` for convenience:
+
+```json
+{
+  "scripts": {
+    "rules:cursor": "cd ../caseproof-rules && npm run build && node dist/index.js build --preset my-plugin --target cursor --output $INIT_CWD",
+    "rules:claude": "cd ../caseproof-rules && npm run build && node dist/index.js build --preset my-plugin --target claude --output $INIT_CWD",
+    "rules:all": "cd ../caseproof-rules && npm run build && node dist/index.js build --preset my-plugin --target all --output $INIT_CWD"
+  }
+}
+```
+
+Then from your plugin directory: `npm run rules:cursor`
+
+## Reference Rules (Optional)
+
+The `rules/reference/` directory contains curated 10up Engineering Best Practices. These are opt-in — add them to your preset's `includeReference` array:
+
+```json
+{
+  "includeReference": [
+    "reference/10up-php",
+    "reference/10up-performance",
+    "reference/10up-javascript",
+    "reference/10up-css",
+    "reference/10up-security"
+  ]
+}
+```
+
+These add ~1000 lines of additional context. Use selectively to stay within IDE context limits.
+
 ## Project Structure
 
 ```
 caseproof-rules/
 ├── rules/
-│   ├── base/                    # Universal WordPress rules
-│   ├── frameworks/ground-level/ # Ground Level framework rules
+│   ├── base/                    # Universal WordPress rules (6 files)
+│   ├── frameworks/ground-level/ # Ground Level framework rules (4 files)
 │   ├── plugins/                 # Plugin-specific rules
-│   └── reference/               # Optional deep-dive material
+│   └── reference/               # 10up best practices (opt-in, 5 files)
 ├── commands/                    # Guardrail commands
-├── presets/                     # Named layer combinations
+├── presets/                     # Named layer combinations (7 presets)
 └── src/                         # CLI build tool (TypeScript)
 ```

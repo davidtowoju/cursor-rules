@@ -1,0 +1,15 @@
+{
+  "name": "memberpress-corporate",
+  "description": "MemberPress Corporate Accounts — sub-account management",
+  "variables": {
+    "TEXT_DOMAIN": "memberpress-corporate",
+    "PLUGIN_PREFIX": "mpca",
+    "PLUGIN_CONSTANT_PREFIX": "MPCA",
+    "TABLE_PREFIX": "mpca_",
+    "PLUGIN_NAME": "memberpress-corporate"
+  },
+  "layers": ["base/*"],
+  "commands": ["commands/rail"],
+  "includeReference": [],
+  "exclude": []
+}

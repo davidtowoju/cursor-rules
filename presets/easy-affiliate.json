@@ -1,0 +1,15 @@
+{
+  "name": "easy-affiliate",
+  "description": "Easy Affiliate — affiliate program management plugin",
+  "variables": {
+    "TEXT_DOMAIN": "easy-affiliate",
+    "PLUGIN_PREFIX": "esaf",
+    "PLUGIN_CONSTANT_PREFIX": "ESAF",
+    "TABLE_PREFIX": "esaf_",
+    "PLUGIN_NAME": "easy-affiliate"
+  },
+  "layers": ["base/*"],
+  "commands": ["commands/rail"],
+  "includeReference": [],
+  "exclude": []
+}

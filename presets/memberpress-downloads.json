@@ -1,0 +1,15 @@
+{
+  "name": "memberpress-downloads",
+  "description": "MemberPress Downloads — digital file protection add-on",
+  "variables": {
+    "TEXT_DOMAIN": "memberpress-downloads",
+    "PLUGIN_PREFIX": "mpdl",
+    "PLUGIN_CONSTANT_PREFIX": "MPDL",
+    "TABLE_PREFIX": "mpdl_",
+    "PLUGIN_NAME": "memberpress-downloads"
+  },
+  "layers": ["base/*"],
+  "commands": ["commands/rail"],
+  "includeReference": [],
+  "exclude": []
+}

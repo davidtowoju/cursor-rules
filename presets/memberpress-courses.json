@@ -1,0 +1,15 @@
+{
+  "name": "memberpress-courses",
+  "description": "MemberPress Courses — LMS add-on for MemberPress",
+  "variables": {
+    "TEXT_DOMAIN": "memberpress-courses",
+    "PLUGIN_PREFIX": "mpcs",
+    "PLUGIN_CONSTANT_PREFIX": "MPCS",
+    "TABLE_PREFIX": "mpcs_",
+    "PLUGIN_NAME": "memberpress-courses"
+  },
+  "layers": ["base/*"],
+  "commands": ["commands/rail"],
+  "includeReference": [],
+  "exclude": []
+}
