@@ -1,0 +1,17 @@
+{
+  "name": "memberpress",
+  "description": "MemberPress membership plugin",
+  "variables": {
+    "TEXT_DOMAIN": "memberpress",
+    "PLUGIN_PREFIX": "mepr",
+    "PLUGIN_CONSTANT_PREFIX": "MEPR",
+    "TABLE_PREFIX": "mepr_",
+    "PLUGIN_NAME": "memberpress"
+  },
+  "layers": [
+    "base/*"
+  ],
+  "commands": ["commands/rail"],
+  "includeReference": [],
+  "exclude": []
+}

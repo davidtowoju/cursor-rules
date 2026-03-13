@@ -1,0 +1,19 @@
+{
+  "name": "membercore-connect",
+  "description": "MemberCore Connect plugin - messaging/communication add-on",
+  "variables": {
+    "TEXT_DOMAIN": "membercore-connect",
+    "PLUGIN_PREFIX": "mccon",
+    "PLUGIN_CONSTANT_PREFIX": "MCCON",
+    "TABLE_PREFIX": "mccon_",
+    "PLUGIN_NAME": "membercore-connect"
+  },
+  "layers": [
+    "base/*",
+    "frameworks/ground-level/*",
+    "plugins/membercore-connect/*"
+  ],
+  "commands": ["commands/rail"],
+  "includeReference": [],
+  "exclude": []
+}

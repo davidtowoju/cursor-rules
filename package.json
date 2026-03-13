@@ -1,0 +1,22 @@
+{
+  "name": "caseproof-rules",
+  "version": "1.0.0",
+  "description": "Universal, IDE-agnostic AI coding rules for Caseproof WordPress plugins",
+  "bin": {
+    "caseproof-rules": "./dist/index.js"
+  },
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc --watch",
+    "start": "node dist/index.js",
+    "validate": "node dist/index.js validate",
+    "prepublishOnly": "npm run build"
+  },
+  "keywords": ["wordpress", "ai-rules", "cursor", "claude", "copilot"],
+  "license": "UNLICENSED",
+  "private": true,
+  "devDependencies": {
+    "typescript": "^5.4.0",
+    "@types/node": "^20.0.0"
+  }
+}
